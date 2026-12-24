@@ -1,0 +1,5 @@
+{
+    "name": "GodGame.View",
+    "rootNamespace": "GodGame.View",
+    "references": [ "GodGame.Sim", "Unity.InputSystem" ]
+}

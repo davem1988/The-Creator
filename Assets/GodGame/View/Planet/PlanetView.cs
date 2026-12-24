@@ -1,0 +1,111 @@
+using GodGame.Sim;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.InputSystem;
+
+namespace GodGame.View
+{
+    [ExecuteAlways, DisallowMultipleComponent, RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
+    public sealed class PlanetView : MonoBehaviour
+    {
+        [SerializeField] int seed = 2094;
+        [SerializeField, Range(32, 320)] int resolution = 192;
+        [SerializeField, Range(-0.6f, 0.6f)] float seaLevel;
+        [SerializeField, Range(0.005f, 0.09f)] float relief = 0.046f;
+        [SerializeField, Min(5)] float secondsPerDay = 150;
+
+        public PlanetGrid Grid { get; private set; }
+        public bool Paused { get; private set; }
+        public float Radius => transform.lossyScale.x;
+        Mesh surface;
+        bool dirty;
+        float lastLevel, lastRelief;
+
+        void OnEnable() => Rebuild();
+        void OnValidate() => dirty = true;
+
+        void Update()
+        {
+            bool playing = Application.IsPlaying(gameObject);
+            var keys = Keyboard.current;
+            if (playing && keys != null)
+            {
+                if (keys.spaceKey.wasPressedThisFrame) Paused = !Paused;
+                if (keys.nKey.wasPressedThisFrame) SetSeed(unchecked(seed+1));
+                if (keys.pKey.wasPressedThisFrame) SetSeed(unchecked(seed-1));
+            }
+            if (dirty) Rebuild();
+            if (playing && !Paused)
+                transform.Rotate(Vector3.up, 360f * Time.deltaTime / secondsPerDay, Space.Self);
+        }
+
+        public void SetSeed(int value)
+        {
+            seed = value;
+            Rebuild();
+        }
+
+        public void Rebuild()
+        {
+            dirty = false;
+            bool newGrid = Grid == null || Grid.Seed != seed || Grid.Resolution != resolution;
+            if (!newGrid && surface && seaLevel == lastLevel && relief == lastRelief) return;
+            if (newGrid) Grid = new PlanetGrid(resolution, seed);
+            lastLevel = seaLevel;
+            lastRelief = relief;
+            if (!surface)
+            {
+                surface = new Mesh { name = "Planet surface", hideFlags = HideFlags.DontSave,
+                                     indexFormat = IndexFormat.UInt32 };
+                GetComponent<MeshFilter>().sharedMesh = surface;
+            }
+
+            int count = Grid.Directions.Length;
+            bool topologyChanged = surface.vertexCount != count;
+            if (topologyChanged) surface.Clear();
+            var vertices = new Vector3[count];
+            var data = new Vector2[count];
+            for (int i = 0; i < count; i++)
+            {
+                var d = Grid.Directions[i];
+                float h = Grid.Elevation[i] - seaLevel;
+                // Keep bathymetry for the water shader, flatten only the rendered ocean.
+                vertices[i] = new Vector3(d.X, d.Y, d.Z) * (1f + Mathf.Max(0, h)*relief);
+                data[i] = new Vector2(h, Grid.Moisture[i]);
+            }
+            surface.vertices = vertices;
+            surface.uv = data;
+            if (topologyChanged) surface.triangles = MakeTriangles(Grid);
+            surface.RecalculateNormals();
+            surface.RecalculateBounds();
+        }
+
+        static int[] MakeTriangles(PlanetGrid grid)
+        {
+            int n = grid.Resolution;
+            var indices = new int[36*n*n];
+            int k = 0;
+            for (int face = 0; face < 6; face++)
+            for (int j = 0; j < n; j++)
+            for (int i = 0; i < n; i++)
+            {
+                int a = grid.At(face,i,j), b = grid.At(face,i+1,j);
+                int c = grid.At(face,i,j+1), d = grid.At(face,i+1,j+1);
+                indices[k++] = a; indices[k++] = b; indices[k++] = c;
+                indices[k++] = b; indices[k++] = d; indices[k++] = c;
+            }
+            return indices;
+        }
+
+        void OnDisable()
+        {
+            if (!surface) return;
+            var filter = GetComponent<MeshFilter>();
+            if (filter && filter.sharedMesh == surface) filter.sharedMesh = null;
+            if (Application.IsPlaying(gameObject)) Destroy(surface);
+            else DestroyImmediate(surface);
+            surface = null;
+            Grid = null;
+        }
+    }
+}

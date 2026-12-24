@@ -1,0 +1,5 @@
+{
+    "name": "GodGame.Sim",
+    "rootNamespace": "GodGame.Sim",
+    "noEngineReferences": true
+}
