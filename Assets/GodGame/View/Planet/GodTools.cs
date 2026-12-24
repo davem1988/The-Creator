@@ -145,7 +145,7 @@ namespace GodGame.View
             if (view == null || planet == null) return false;
             var ray = view.ScreenPointToRay(screen);
             var origin = planet.transform.position;
-            float radius = planet.Radius;
+            float radius = planet.Radius * 1.045f;
             Vector3 oc = ray.origin - origin;
             float b = Vector3.Dot(oc, ray.direction);
             float c = Vector3.Dot(oc, oc) - radius * radius;
@@ -156,6 +156,19 @@ namespace GodGame.View
             if (t < 0f) return false;
             var world = ray.origin + ray.direction * t;
             localDirection = planet.transform.InverseTransformDirection(world - origin).normalized;
+            float ground = planet.SurfaceRadius(localDirection);
+            c = Vector3.Dot(oc, oc) - ground * ground;
+            disc = b * b - c;
+            if (disc >= 0f)
+            {
+                t = -b - Mathf.Sqrt(disc);
+                if (t < 0f) t = -b + Mathf.Sqrt(disc);
+                if (t >= 0f)
+                {
+                    world = ray.origin + ray.direction * t;
+                    localDirection = planet.transform.InverseTransformDirection(world - origin).normalized;
+                }
+            }
             return true;
         }
 

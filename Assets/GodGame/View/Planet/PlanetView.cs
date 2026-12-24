@@ -9,9 +9,9 @@ namespace GodGame.View
     public sealed class PlanetView : MonoBehaviour
     {
         [SerializeField] int seed = 2094;
-        [SerializeField, Range(32, 320)] int resolution = 256;
+        [SerializeField, Range(32, 512)] int resolution = 384;
         [SerializeField, Range(-0.6f, 0.6f)] float seaLevel;
-        [SerializeField, Range(0.005f, 0.09f)] float relief = 0.022f;
+        [SerializeField, Range(0.005f, 0.09f)] float relief = 0.040f;
         [SerializeField, Min(5)] float secondsPerDay = 150;
 
         public PlanetGrid Grid { get; private set; }
@@ -20,6 +20,16 @@ namespace GodGame.View
         public int Seed => seed;
         public float SeaLevel => seaLevel;
         public float WorldHealth => Grid != null ? Grid.WorldHealth(seaLevel) : 0f;
+
+        public float SurfaceRadius(Vector3 localDirection)
+        {
+            if (Grid == null) Rebuild();
+            if (Grid == null) return Radius;
+            var d = localDirection.sqrMagnitude > 0.01f ? localDirection.normalized : Vector3.up;
+            int i = Grid.Nearest(new System.Numerics.Vector3(d.x, d.y, d.z));
+            float h = Grid.Elevation[i] - seaLevel;
+            return Radius * (1f + Mathf.Max(0f, h) * relief);
+        }
         Mesh surface;
         bool dirty;
         float lastLevel, lastRelief;

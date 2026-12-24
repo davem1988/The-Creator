@@ -106,8 +106,13 @@ namespace GodGame.View
             if (questTitle) questTitle.text = tools.Tool.ToString().ToUpperInvariant();
             if (questBody)
             {
-                questBody.text = tools.Tool == GodTool.Orbit
-                    ? "Orbit the living world. Drag to turn the heavens. Scroll to draw nearer."
+                var orbit = FindFirstObjectByType<OrbitCamera>();
+                if (orbit && orbit.SurfaceMode)
+                    questBody.text = orbit.TopDown
+                        ? "Top-down over the land. WASD pans the region. T returns to the walking view. Scroll out to leave the surface."
+                        : "Walking the land. WASD moves, right hand looks, T takes the top-down view. Scroll changes height.";
+                else questBody.text = tools.Tool == GodTool.Orbit
+                    ? "Orbit the living world. Drag to turn the heavens. Scroll in until you stand on the land."
                     : "Nudge, do not puppet. Left hand applies " + tools.Tool.ToString().ToLowerInvariant()
                       + ". Right hand orbits. [ and ] widen or narrow the brush.";
             }
