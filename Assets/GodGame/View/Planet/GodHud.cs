@@ -37,7 +37,7 @@ namespace GodGame.View
         readonly Image[] slotRim = new Image[6];
         readonly Text[] slotLabel = new Text[6];
 
-        Text seedValue, landValue, brushValue, dayValue, pauseLabel;
+        Text seedValue, landValue, lifeValue, dayValue, pauseLabel;
         Text questTitle, questBody, hoverText, toastText, dialTitle, dialBody;
         Image pauseFill, toastPanel;
         float landTimer, toastUntil;
@@ -99,7 +99,7 @@ namespace GodGame.View
         {
             if (seedValue) seedValue.text = planet ? planet.Seed.ToString() : "—";
             if (landValue) landValue.text = landPercent + "%";
-            if (brushValue) brushValue.text = tools.BrushRadius.ToString("0.00");
+            if (lifeValue) lifeValue.text = planet ? Mathf.RoundToInt(planet.WorldHealth * 100f) + "%" : "—";
             if (dayValue) dayValue.text = planet && planet.Paused ? "Paused" : "Turning";
             if (pauseLabel) pauseLabel.text = planet && planet.Paused ? "RESUME" : "PAUSE";
             if (pauseFill) pauseFill.color = planet && planet.Paused ? Royal : Muted;
@@ -116,6 +116,7 @@ namespace GodGame.View
                 hoverText.text = tools.HasHover
                     ? Climate.Name(tools.HoverBiome) + "   ·   height " + tools.HoverHeight.ToString("0.00")
                       + "   ·   moisture " + tools.HoverMoisture.ToString("0.00")
+                      + "   ·   life " + tools.HoverLife.ToString("0.00")
                     : "Point toward the world to read its climate.";
             }
             if (dialTitle) dialTitle.text = tools.Tool == GodTool.Orbit ? "ORBIT" : "WORLD";
@@ -179,8 +180,8 @@ namespace GodGame.View
             blockers.Add(row);
 
             ResourceCounter(row, "Seed Counter", 0, "✦", "SEED", Gold, out seedValue);
-            ResourceCounter(row, "Land Counter", 168, "☀", "LAND", Blessing, out landValue);
-            ResourceCounter(row, "Brush Counter", 336, "♛", "BRUSH", Mana, out brushValue);
+            ResourceCounter(row, "Land Counter", 168, "☀", "LAND", Mana, out landValue);
+            ResourceCounter(row, "Life Counter", 336, "❧", "LIFE", Blessing, out lifeValue);
             ResourceCounter(row, "Day Counter", 504, "✦", "DAY", Faith, out dayValue);
 
             var title = Display(root, "Title", "THE CREATOR", 28, Gold, TextAnchor.MiddleCenter);

@@ -19,9 +19,11 @@ namespace GodGame.View
         public float Radius => transform.lossyScale.x;
         public int Seed => seed;
         public float SeaLevel => seaLevel;
+        public float WorldHealth => Grid != null ? Grid.WorldHealth(seaLevel) : 0f;
         Mesh surface;
         bool dirty;
         float lastLevel, lastRelief;
+        float lifeClock;
 
         void OnEnable() => Rebuild();
         void OnValidate() => dirty = true;
@@ -38,7 +40,19 @@ namespace GodGame.View
             }
             if (dirty) Rebuild();
             if (playing && !Paused)
+            {
                 transform.Rotate(Vector3.up, 360f * Time.deltaTime / secondsPerDay, Space.Self);
+                if (Grid != null)
+                {
+                    Grid.TickLife(Time.deltaTime, seaLevel);
+                    lifeClock += Time.deltaTime;
+                    if (lifeClock >= 0.4f)
+                    {
+                        lifeClock = 0f;
+                        RefreshLife();
+                    }
+                }
+            }
         }
 
         public void SetSeed(int value)
@@ -54,7 +68,11 @@ namespace GodGame.View
             dirty = false;
             bool newGrid = Grid == null || Grid.Seed != seed || Grid.Resolution != resolution;
             if (!newGrid && surface && seaLevel == lastLevel && relief == lastRelief) return;
-            if (newGrid) Grid = new PlanetGrid(resolution, seed);
+            if (newGrid)
+            {
+                Grid = new PlanetGrid(resolution, seed);
+                Grid.SeedLife(seaLevel);
+            }
             RefreshMesh();
         }
 
@@ -88,6 +106,17 @@ namespace GodGame.View
             if (topologyChanged) surface.triangles = MakeTriangles(Grid);
             surface.RecalculateNormals();
             surface.RecalculateBounds();
+            RefreshLife();
+        }
+
+        public void RefreshLife()
+        {
+            if (Grid == null || !surface) return;
+            int count = Grid.Directions.Length;
+            var life = new Vector2[count];
+            for (int i = 0; i < count; i++)
+                life[i] = new Vector2(Grid.Life[i], 0f);
+            surface.uv2 = life;
         }
 
         public int Sculpt(Vector3 localDirection, float radius, float amount, SculptMode mode)
@@ -118,7 +147,8 @@ namespace GodGame.View
             seed = save.Seed;
             resolution = save.Resolution;
             seaLevel = save.SeaLevel;
-            Grid = PlanetGrid.FromSaved(save.Resolution, save.Seed, save.Elevation, save.Moisture);
+            Grid = PlanetGrid.FromSaved(save.Resolution, save.Seed, save.Elevation, save.Moisture, save.Life);
+            if (save.Life == null) Grid.SeedLife(seaLevel);
             RefreshMesh();
         }
 

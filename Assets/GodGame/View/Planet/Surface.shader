@@ -30,15 +30,17 @@ Shader "The Creator/Planet Surface"
                 float3 positionOS : TEXCOORD0;
                 float3 normalWS : TEXCOORD1;
                 float2 terrain : TEXCOORD2;
+                float life : TEXCOORD3;
             };
 
-            Varyings Vert(float3 position : POSITION, float3 normal : NORMAL, float2 terrain : TEXCOORD0)
+            Varyings Vert(float3 position : POSITION, float3 normal : NORMAL, float2 terrain : TEXCOORD0, float2 life : TEXCOORD1)
             {
                 Varyings o;
                 o.positionCS = TransformObjectToHClip(position);
                 o.positionOS = position;
                 o.normalWS = TransformObjectToWorldNormal(normal);
                 o.terrain = terrain;
+                o.life = life.x;
                 return o;
             }
 
@@ -87,6 +89,9 @@ Shader "The Creator/Planet Surface"
                 float snow = smoothstep(0.68,0.8,h+latitude*latitude*0.43+grain*0.24);
                 soil = lerp(soil,_Ice.rgb,snow);
                 soil *= 1 + 0.56*grain + 0.19*fine;
+                float canopy = saturate(i.life);
+                float3 leaf = lerp(float3(0.18,0.32,0.12), float3(0.10,0.42,0.16), humidity);
+                soil = lerp(soil, leaf * (0.82 + 0.28*grain), canopy * land * (1-snow) * 0.85);
 
                 float shelf = exp2(16*min(h,0));
                 float3 water = _Ocean.rgb * (0.65 + 0.85*exp2(4*min(0,h)) + 0.22*coarse);

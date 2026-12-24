@@ -3,10 +3,10 @@ using System.IO;
 
 namespace GodGame.Sim
 {
-    // Compact binary snapshot of seed, sea level, and the live height/moisture fields.
+    // Compact binary snapshot of seed, sea level, terrain, and life.
     public sealed class WorldSave
     {
-        public const int Version = 1;
+        public const int Version = 2;
         const uint Magic = 0x57444F47; // GODW
 
         public int Seed;
@@ -14,6 +14,7 @@ namespace GodGame.Sim
         public float SeaLevel;
         public float[] Elevation;
         public float[] Moisture;
+        public float[] Life;
 
         public static WorldSave Capture(PlanetGrid grid, float seaLevel)
         {
@@ -24,7 +25,8 @@ namespace GodGame.Sim
                 Resolution = grid.Resolution,
                 SeaLevel = seaLevel,
                 Elevation = (float[])grid.Elevation.Clone(),
-                Moisture = (float[])grid.Moisture.Clone()
+                Moisture = (float[])grid.Moisture.Clone(),
+                Life = (float[])grid.Life.Clone()
             };
         }
 
@@ -41,6 +43,7 @@ namespace GodGame.Sim
                 writer.Write(Elevation.Length);
                 for (int i = 0; i < Elevation.Length; i++) writer.Write(Elevation[i]);
                 for (int i = 0; i < Moisture.Length; i++) writer.Write(Moisture[i]);
+                for (int i = 0; i < Life.Length; i++) writer.Write(Life[i]);
                 writer.Flush();
                 return stream.ToArray();
             }
@@ -54,7 +57,7 @@ namespace GodGame.Sim
             {
                 if (reader.ReadUInt32() != Magic) throw new InvalidDataException("Not a Creator world save.");
                 int version = reader.ReadInt32();
-                if (version != Version) throw new InvalidDataException("Unsupported save version.");
+                if (version != 1 && version != Version) throw new InvalidDataException("Unsupported save version.");
                 var save = new WorldSave
                 {
                     Seed = reader.ReadInt32(),
@@ -67,6 +70,11 @@ namespace GodGame.Sim
                 save.Moisture = new float[count];
                 for (int i = 0; i < count; i++) save.Elevation[i] = reader.ReadSingle();
                 for (int i = 0; i < count; i++) save.Moisture[i] = reader.ReadSingle();
+                if (version >= 2)
+                {
+                    save.Life = new float[count];
+                    for (int i = 0; i < count; i++) save.Life[i] = reader.ReadSingle();
+                }
                 return save;
             }
         }

@@ -13,16 +13,17 @@ namespace GodGame.Sim
         public Vector3[] Directions { get; }
         public float[] Elevation { get; }
         public float[] Moisture { get; }
+        public float[] Life { get; }
         public int[][] Neighbors { get; }
 
-        public PlanetGrid(int resolution, int seed) : this(resolution, seed, true, null, null) {}
+        public PlanetGrid(int resolution, int seed) : this(resolution, seed, true, null, null, null) {}
 
-        public static PlanetGrid FromSaved(int resolution, int seed, float[] elevation, float[] moisture)
+        public static PlanetGrid FromSaved(int resolution, int seed, float[] elevation, float[] moisture, float[] life = null)
         {
-            return new PlanetGrid(resolution, seed, false, elevation, moisture);
+            return new PlanetGrid(resolution, seed, false, elevation, moisture, life);
         }
 
-        PlanetGrid(int resolution, int seed, bool generate, float[] elevation, float[] moisture)
+        PlanetGrid(int resolution, int seed, bool generate, float[] elevation, float[] moisture, float[] life)
         {
             if (resolution < 2 || resolution > 512) throw new ArgumentOutOfRangeException(nameof(resolution));
             Resolution = resolution;
@@ -31,6 +32,7 @@ namespace GodGame.Sim
             Directions = new Vector3[count];
             Elevation = new float[count];
             Moisture = new float[count];
+            Life = new float[count];
             int n = resolution;
             for (int face = 0; face < 6; face++)
             for (int j = 0; j <= n; j++)
@@ -52,6 +54,63 @@ namespace GodGame.Sim
                 Array.Copy(moisture, Moisture, count);
             }
             Neighbors = BuildNeighbors();
+            if (life != null)
+            {
+                if (life.Length != count) throw new ArgumentException("Saved life does not match this resolution.");
+                Array.Copy(life, Life, count);
+            }
+            else SeedLife(0f);
+        }
+
+        public float WorldHealth(float seaLevel)
+        {
+            float sum = 0f;
+            int land = 0;
+            for (int i = 0; i < Life.Length; i++)
+            {
+                if (Elevation[i] < seaLevel) continue;
+                sum += Life[i];
+                land++;
+            }
+            return land == 0 ? 0f : sum / land;
+        }
+
+        public void SeedLife(float seaLevel)
+        {
+            for (int i = 0; i < Life.Length; i++)
+                Life[i] = Habitat(i, seaLevel) * 0.55f;
+        }
+
+        // The world keeps growing or dying even when the god is idle.
+        public void TickLife(float dt, float seaLevel)
+        {
+            if (dt <= 0f) return;
+            float step = Math.Min(1f, dt * 0.35f);
+            var next = new float[Life.Length];
+            Parallel.For(0, Life.Length, i =>
+            {
+                float habitat = Habitat(i, seaLevel);
+                float spread = Life[i];
+                int[] near = Neighbors[i];
+                for (int n = 0; n < near.Length; n++) spread += Life[near[n]];
+                spread /= near.Length + 1;
+                float target = habitat * (0.72f + 0.28f * spread);
+                next[i] = Clamp(Life[i] + (target - Life[i]) * step, 0f, 1f);
+            });
+            Array.Copy(next, Life, Life.Length);
+        }
+
+        float Habitat(int i, float seaLevel)
+        {
+            float height = Elevation[i] - seaLevel;
+            if (height < 0.01f) return 0f;
+            float polar = Math.Abs(Directions[i].Y);
+            if (polar > 0.90f || height > 0.82f) return 0.04f;
+            float moisture = Moisture[i];
+            float warmth = 1f - polar * polar;
+            float fertility = moisture * warmth * (height < 0.45f ? 1f : 0.45f);
+            if (moisture < 0.28f) fertility *= 0.25f;
+            return Clamp(fertility, 0f, 1f);
         }
 
         public int At(int face, int i, int j)

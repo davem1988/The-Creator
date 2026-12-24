@@ -32,6 +32,7 @@ namespace GodGame.View
         public Biome HoverBiome { get; private set; }
         public float HoverHeight { get; private set; }
         public float HoverMoisture { get; private set; }
+        public float HoverLife { get; private set; }
 
         string SavePath => Path.Combine(Application.persistentDataPath, "creator-world.sav");
 
@@ -134,6 +135,7 @@ namespace GodGame.View
             HasHover = true;
             HoverHeight = grid.Elevation[i] - planet.SeaLevel;
             HoverMoisture = grid.Moisture[i];
+            HoverLife = grid.Life[i];
             HoverBiome = grid.BiomeAt(i, planet.SeaLevel);
         }
 
