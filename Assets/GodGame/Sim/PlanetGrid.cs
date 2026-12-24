@@ -54,6 +54,7 @@ namespace GodGame.Sim
                 Array.Copy(moisture, Moisture, count);
             }
             Neighbors = BuildNeighbors();
+            if (generate) SettleMoisture(5);
             if (life != null)
             {
                 if (life.Length != count) throw new ArgumentException("Saved life does not match this resolution.");
@@ -170,6 +171,22 @@ namespace GodGame.Sim
                 touched++;
             }
             return touched;
+        }
+
+        public void SettleMoisture(int passes)
+        {
+            var next = new float[Moisture.Length];
+            for (int pass = 0; pass < passes; pass++)
+            {
+                for (int i = 0; i < Moisture.Length; i++)
+                {
+                    float avg = Moisture[i];
+                    int[] near = Neighbors[i];
+                    for (int n = 0; n < near.Length; n++) avg += Moisture[near[n]];
+                    next[i] = Clamp(avg / (near.Length + 1), 0f, 1f);
+                }
+                Array.Copy(next, Moisture, Moisture.Length);
+            }
         }
 
         public int PaintMoisture(Vector3 direction, float radius, float delta)

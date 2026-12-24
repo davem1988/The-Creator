@@ -9,9 +9,9 @@ namespace GodGame.View
     public sealed class PlanetView : MonoBehaviour
     {
         [SerializeField] int seed = 2094;
-        [SerializeField, Range(32, 320)] int resolution = 192;
+        [SerializeField, Range(32, 320)] int resolution = 256;
         [SerializeField, Range(-0.6f, 0.6f)] float seaLevel;
-        [SerializeField, Range(0.005f, 0.09f)] float relief = 0.046f;
+        [SerializeField, Range(0.005f, 0.09f)] float relief = 0.022f;
         [SerializeField, Min(5)] float secondsPerDay = 150;
 
         public PlanetGrid Grid { get; private set; }

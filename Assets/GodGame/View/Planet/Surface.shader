@@ -81,7 +81,7 @@ Shader "The Creator/Planet Surface"
                 float land = smoothstep(-aa,aa,h);
                 float ice = smoothstep(0.91,0.975,latitude + 0.075*coarse + 0.055*grain + 0.015*fine);
 
-                float humidity = saturate(i.terrain.y + 0.35*grain + 0.35*coarse);
+                float humidity = saturate(i.terrain.y);
                 float3 soil = lerp(_Dry.rgb,_Wet.rgb,smoothstep(0.18,0.75,humidity));
                 float3 stone = lerp(float3(0.09,0.067,0.058),float3(0.32,0.27,0.2),0.55+grain);
                 soil = lerp(soil,stone,smoothstep(0.21,0.59,h+grain*0.19));
