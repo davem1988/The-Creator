@@ -21,6 +21,7 @@ namespace GodGame.View
         [SerializeField] PlanetView planet;
         [SerializeField] OrbitCamera orbit;
         [SerializeField] Camera view;
+        [SerializeField] GodHud hud;
         [SerializeField, Range(0.03f, 0.35f)] float brushRadius = 0.11f;
         [SerializeField, Range(0.05f, 1.5f)] float brushStrength = 0.55f;
 
@@ -39,6 +40,9 @@ namespace GodGame.View
             if (!planet) planet = FindFirstObjectByType<PlanetView>();
             if (!orbit) orbit = FindFirstObjectByType<OrbitCamera>();
             if (!view) view = Camera.main;
+            if (!hud) hud = GetComponent<GodHud>();
+            if (!hud) hud = gameObject.AddComponent<GodHud>();
+            hud.Bind(this, planet);
             ApplyOrbitMode();
         }
 
@@ -165,40 +169,6 @@ namespace GodGame.View
             return SculptMode.Raise;
         }
 
-        static bool PointerOverHud(Vector2 screen)
-        {
-            var gui = new Vector2(screen.x, Screen.height - screen.y);
-            return new Rect(12, 12, 430, 248).Contains(gui);
-        }
-
-        void OnGUI()
-        {
-            const int width = 430;
-            GUI.Box(new Rect(12, 12, width, 248), "The Creator");
-            GUILayout.BeginArea(new Rect(24, 36, width - 24, 216));
-            GUILayout.Label("Tool: " + Tool + "    Brush: " + brushRadius.ToString("0.00") + "    Seed: " + (planet ? planet.Seed.ToString() : "-"));
-            GUILayout.Label("1 Raise   2 Lower   3 Smooth   4 Wet   5 Dry   6 Orbit");
-            GUILayout.Label("Left mouse: apply tool     Right mouse: orbit     Scroll: zoom");
-            GUILayout.Label("[ ] brush size     F5 save     F9 load     Space pause     N/P seed");
-            GUILayout.Label("Home resets the camera. Day and night keep running unless paused.");
-            if (HasHover)
-                GUILayout.Label("Under cursor: " + Climate.Name(HoverBiome) + "   height " + HoverHeight.ToString("0.00") + "   moisture " + HoverMoisture.ToString("0.00"));
-            else
-                GUILayout.Label("Point at the planet to read climate.");
-            GUILayout.Label(Status);
-            GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Raise")) SetTool(GodTool.Raise);
-            if (GUILayout.Button("Lower")) SetTool(GodTool.Lower);
-            if (GUILayout.Button("Smooth")) SetTool(GodTool.Smooth);
-            if (GUILayout.Button("Wet")) SetTool(GodTool.Wet);
-            if (GUILayout.Button("Dry")) SetTool(GodTool.Dry);
-            if (GUILayout.Button("Orbit")) SetTool(GodTool.Orbit);
-            GUILayout.EndHorizontal();
-            GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Save (F5)")) SaveWorld();
-            if (GUILayout.Button("Load (F9)")) LoadWorld();
-            GUILayout.EndHorizontal();
-            GUILayout.EndArea();
-        }
+        bool PointerOverHud(Vector2 screen) => hud && hud.Blocks(screen);
     }
 }

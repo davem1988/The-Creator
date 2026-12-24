@@ -47,6 +47,8 @@ namespace GodGame.View
             Rebuild();
         }
 
+        public void TogglePause() => Paused = !Paused;
+
         public void Rebuild()
         {
             dirty = false;
