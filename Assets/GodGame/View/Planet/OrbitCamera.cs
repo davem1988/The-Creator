@@ -9,7 +9,14 @@ namespace GodGame.View
         [SerializeField] PlanetView target;
         [SerializeField, Min(0.1f)] float dragSpeed = 1;
         [SerializeField, Range(1.23f, 10)] float initialDistance = 2.85f;
+        [SerializeField] bool leftDragOrbits = true;
         float yaw, pitch, distance, desiredDistance;
+
+        public bool LeftDragOrbits
+        {
+            get => leftDragOrbits;
+            set => leftDragOrbits = value;
+        }
 
         void OnEnable() => ResetView();
 
@@ -38,7 +45,9 @@ namespace GodGame.View
             float speed = Mathf.Min(1, (distance-1)*0.8f);
             if (mouse != null)
             {
-                if (mouse.leftButton.isPressed || mouse.rightButton.isPressed)
+                bool orbitDrag = mouse.rightButton.isPressed || mouse.middleButton.isPressed
+                    || (leftDragOrbits && mouse.leftButton.isPressed);
+                if (orbitDrag)
                 {
                     var drag = mouse.delta.ReadValue() * (dragSpeed*speed*115f/Mathf.Max(Screen.height,1));
                     Orbit(-drag.x, -drag.y);

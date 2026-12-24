@@ -17,6 +17,8 @@ namespace GodGame.View
         public PlanetGrid Grid { get; private set; }
         public bool Paused { get; private set; }
         public float Radius => transform.lossyScale.x;
+        public int Seed => seed;
+        public float SeaLevel => seaLevel;
         Mesh surface;
         bool dirty;
         float lastLevel, lastRelief;
@@ -51,6 +53,12 @@ namespace GodGame.View
             bool newGrid = Grid == null || Grid.Seed != seed || Grid.Resolution != resolution;
             if (!newGrid && surface && seaLevel == lastLevel && relief == lastRelief) return;
             if (newGrid) Grid = new PlanetGrid(resolution, seed);
+            RefreshMesh();
+        }
+
+        public void RefreshMesh()
+        {
+            if (Grid == null) return;
             lastLevel = seaLevel;
             lastRelief = relief;
             if (!surface)
@@ -79,6 +87,40 @@ namespace GodGame.View
             surface.RecalculateNormals();
             surface.RecalculateBounds();
         }
+
+        public int Sculpt(Vector3 localDirection, float radius, float amount, SculptMode mode)
+        {
+            if (Grid == null) Rebuild();
+            int touched = Grid.Sculpt(ToNumerics(localDirection), radius, amount, mode);
+            if (touched > 0) RefreshMesh();
+            return touched;
+        }
+
+        public int PaintMoisture(Vector3 localDirection, float radius, float delta)
+        {
+            if (Grid == null) Rebuild();
+            int touched = Grid.PaintMoisture(ToNumerics(localDirection), radius, delta);
+            if (touched > 0) RefreshMesh();
+            return touched;
+        }
+
+        public byte[] CaptureSave()
+        {
+            if (Grid == null) Rebuild();
+            return WorldSave.Capture(Grid, seaLevel).ToBytes();
+        }
+
+        public void ApplySave(byte[] bytes)
+        {
+            var save = WorldSave.FromBytes(bytes);
+            seed = save.Seed;
+            resolution = save.Resolution;
+            seaLevel = save.SeaLevel;
+            Grid = PlanetGrid.FromSaved(save.Resolution, save.Seed, save.Elevation, save.Moisture);
+            RefreshMesh();
+        }
+
+        static System.Numerics.Vector3 ToNumerics(Vector3 v) => new System.Numerics.Vector3(v.x, v.y, v.z);
 
         static int[] MakeTriangles(PlanetGrid grid)
         {
