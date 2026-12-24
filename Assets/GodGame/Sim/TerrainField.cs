@@ -47,7 +47,12 @@ namespace GodGame.Sim
             float belt = MathF.Max(0, Noise(u+21,v,w)*0.75f + 0.32f);
             float relief = belt * ridge*ridge*ridge * (0.80f + 0.36f*detail);
             height = 0.55f*continents + 0.17f*foothills + 0.10f*detail + relief - 0.15f;
-            moisture = 0.5f + 0.55f*Noise(2*u,2*v+17,2*w) + 0.12f*foothills;
+            // Climate belts and large wet/dry provinces, not per-sample speckles.
+            float lat = MathF.Abs(direction.Y);
+            float equator = 1f - lat;
+            float desertBelt = MathF.Exp(-MathF.Pow((lat - 0.38f) * 5.2f, 2f));
+            float province = Noise(0.62f*u, 0.62f*v + 17f, 0.62f*w);
+            moisture = 0.50f + 0.22f*equator - 0.28f*desertBelt + 0.20f*province;
         }
     }
 }

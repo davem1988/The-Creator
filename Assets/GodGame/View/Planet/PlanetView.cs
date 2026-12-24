@@ -9,17 +9,31 @@ namespace GodGame.View
     public sealed class PlanetView : MonoBehaviour
     {
         [SerializeField] int seed = 2094;
-        [SerializeField, Range(32, 320)] int resolution = 192;
+        [SerializeField, Range(32, 512)] int resolution = 384;
         [SerializeField, Range(-0.6f, 0.6f)] float seaLevel;
-        [SerializeField, Range(0.005f, 0.09f)] float relief = 0.046f;
+        [SerializeField, Range(0.005f, 0.09f)] float relief = 0.040f;
         [SerializeField, Min(5)] float secondsPerDay = 150;
 
         public PlanetGrid Grid { get; private set; }
         public bool Paused { get; private set; }
         public float Radius => transform.lossyScale.x;
+        public int Seed => seed;
+        public float SeaLevel => seaLevel;
+        public float WorldHealth => Grid != null ? Grid.WorldHealth(seaLevel) : 0f;
+
+        public float SurfaceRadius(Vector3 localDirection)
+        {
+            if (Grid == null) Rebuild();
+            if (Grid == null) return Radius;
+            var d = localDirection.sqrMagnitude > 0.01f ? localDirection.normalized : Vector3.up;
+            int i = Grid.Nearest(new System.Numerics.Vector3(d.x, d.y, d.z));
+            float h = Grid.Elevation[i] - seaLevel;
+            return Radius * (1f + Mathf.Max(0f, h) * relief);
+        }
         Mesh surface;
         bool dirty;
         float lastLevel, lastRelief;
+        float lifeClock;
 
         void OnEnable() => Rebuild();
         void OnValidate() => dirty = true;
@@ -36,7 +50,19 @@ namespace GodGame.View
             }
             if (dirty) Rebuild();
             if (playing && !Paused)
+            {
                 transform.Rotate(Vector3.up, 360f * Time.deltaTime / secondsPerDay, Space.Self);
+                if (Grid != null)
+                {
+                    Grid.TickLife(Time.deltaTime, seaLevel);
+                    lifeClock += Time.deltaTime;
+                    if (lifeClock >= 0.4f)
+                    {
+                        lifeClock = 0f;
+                        RefreshLife();
+                    }
+                }
+            }
         }
 
         public void SetSeed(int value)
@@ -45,12 +71,24 @@ namespace GodGame.View
             Rebuild();
         }
 
+        public void TogglePause() => Paused = !Paused;
+
         public void Rebuild()
         {
             dirty = false;
             bool newGrid = Grid == null || Grid.Seed != seed || Grid.Resolution != resolution;
             if (!newGrid && surface && seaLevel == lastLevel && relief == lastRelief) return;
-            if (newGrid) Grid = new PlanetGrid(resolution, seed);
+            if (newGrid)
+            {
+                Grid = new PlanetGrid(resolution, seed);
+                Grid.SeedLife(seaLevel);
+            }
+            RefreshMesh();
+        }
+
+        public void RefreshMesh()
+        {
+            if (Grid == null) return;
             lastLevel = seaLevel;
             lastRelief = relief;
             if (!surface)
@@ -78,7 +116,53 @@ namespace GodGame.View
             if (topologyChanged) surface.triangles = MakeTriangles(Grid);
             surface.RecalculateNormals();
             surface.RecalculateBounds();
+            RefreshLife();
         }
+
+        public void RefreshLife()
+        {
+            if (Grid == null || !surface) return;
+            int count = Grid.Directions.Length;
+            var life = new Vector2[count];
+            for (int i = 0; i < count; i++)
+                life[i] = new Vector2(Grid.Life[i], 0f);
+            surface.uv2 = life;
+        }
+
+        public int Sculpt(Vector3 localDirection, float radius, float amount, SculptMode mode)
+        {
+            if (Grid == null) Rebuild();
+            int touched = Grid.Sculpt(ToNumerics(localDirection), radius, amount, mode);
+            if (touched > 0) RefreshMesh();
+            return touched;
+        }
+
+        public int PaintMoisture(Vector3 localDirection, float radius, float delta)
+        {
+            if (Grid == null) Rebuild();
+            int touched = Grid.PaintMoisture(ToNumerics(localDirection), radius, delta);
+            if (touched > 0) RefreshMesh();
+            return touched;
+        }
+
+        public byte[] CaptureSave()
+        {
+            if (Grid == null) Rebuild();
+            return WorldSave.Capture(Grid, seaLevel).ToBytes();
+        }
+
+        public void ApplySave(byte[] bytes)
+        {
+            var save = WorldSave.FromBytes(bytes);
+            seed = save.Seed;
+            resolution = save.Resolution;
+            seaLevel = save.SeaLevel;
+            Grid = PlanetGrid.FromSaved(save.Resolution, save.Seed, save.Elevation, save.Moisture, save.Life);
+            if (save.Life == null) Grid.SeedLife(seaLevel);
+            RefreshMesh();
+        }
+
+        static System.Numerics.Vector3 ToNumerics(Vector3 v) => new System.Numerics.Vector3(v.x, v.y, v.z);
 
         static int[] MakeTriangles(PlanetGrid grid)
         {

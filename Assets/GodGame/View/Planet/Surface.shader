@@ -30,15 +30,17 @@ Shader "The Creator/Planet Surface"
                 float3 positionOS : TEXCOORD0;
                 float3 normalWS : TEXCOORD1;
                 float2 terrain : TEXCOORD2;
+                float life : TEXCOORD3;
             };
 
-            Varyings Vert(float3 position : POSITION, float3 normal : NORMAL, float2 terrain : TEXCOORD0)
+            Varyings Vert(float3 position : POSITION, float3 normal : NORMAL, float2 terrain : TEXCOORD0, float2 life : TEXCOORD1)
             {
                 Varyings o;
                 o.positionCS = TransformObjectToHClip(position);
                 o.positionOS = position;
                 o.normalWS = TransformObjectToWorldNormal(normal);
                 o.terrain = terrain;
+                o.life = life.x;
                 return o;
             }
 
@@ -79,7 +81,7 @@ Shader "The Creator/Planet Surface"
                 float land = smoothstep(-aa,aa,h);
                 float ice = smoothstep(0.91,0.975,latitude + 0.075*coarse + 0.055*grain + 0.015*fine);
 
-                float humidity = saturate(i.terrain.y + 0.35*grain + 0.35*coarse);
+                float humidity = saturate(i.terrain.y);
                 float3 soil = lerp(_Dry.rgb,_Wet.rgb,smoothstep(0.18,0.75,humidity));
                 float3 stone = lerp(float3(0.09,0.067,0.058),float3(0.32,0.27,0.2),0.55+grain);
                 soil = lerp(soil,stone,smoothstep(0.21,0.59,h+grain*0.19));
@@ -87,6 +89,9 @@ Shader "The Creator/Planet Surface"
                 float snow = smoothstep(0.68,0.8,h+latitude*latitude*0.43+grain*0.24);
                 soil = lerp(soil,_Ice.rgb,snow);
                 soil *= 1 + 0.56*grain + 0.19*fine;
+                float canopy = saturate(i.life);
+                float3 leaf = lerp(float3(0.18,0.32,0.12), float3(0.10,0.42,0.16), humidity);
+                soil = lerp(soil, leaf * (0.82 + 0.28*grain), canopy * land * (1-snow) * 0.85);
 
                 float shelf = exp2(16*min(h,0));
                 float3 water = _Ocean.rgb * (0.65 + 0.85*exp2(4*min(0,h)) + 0.22*coarse);

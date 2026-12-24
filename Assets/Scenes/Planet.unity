@@ -254,9 +254,9 @@ Camera:
     y: 0
     width: 1
     height: 1
-  near clip plane: 0.05
+  near clip plane: 0.02
   far clip plane: 1000
-  field of view: 52
+  field of view: 48
   orthographic: 0
   orthographic size: 5
   m_Depth: 0
@@ -303,7 +303,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: GodGame.View::GodGame.View.OrbitCamera
   target: {fileID: 1504431091}
   dragSpeed: 1
-  initialDistance: 2.85
+  initialDistance: 3.15
+  leftDragOrbits: 1
+  closestDistance: 1.006
+  surfaceEnter: 1.1
+  surfaceExit: 1.2
 --- !u!1 &1504431089
 GameObject:
   m_ObjectHideFlags: 0
@@ -331,9 +335,9 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1504431089}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: -0.15643448, w: 0.98768836}
+  m_LocalRotation: {x: 0.029849105, y: 0.18845983, z: -0.15356033, w: 0.9695417}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 4.2, y: 4.2, z: 4.2}
+  m_LocalScale: {x: 3.45, y: 3.45, z: 3.45}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1702339584}
@@ -352,9 +356,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: GodGame.View::GodGame.View.PlanetView
   seed: 2094
-  resolution: 192
+  resolution: 384
   seaLevel: 0
-  relief: 0.046
+  relief: 0.04
   secondsPerDay: 150
 --- !u!23 &1504431092
 MeshRenderer:
@@ -413,6 +417,69 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1504431089}
   m_Mesh: {fileID: 0}
+--- !u!1 &1546453156
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1546453158}
+  - component: {fileID: 1546453157}
+  - component: {fileID: 1546453159}
+  m_Layer: 0
+  m_Name: God Tools
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1546453157
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1546453156}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2621f95c3dcfb3c4c83ae5ba6d0b50fc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GodGame.View::GodGame.View.GodTools
+  planet: {fileID: 1504431091}
+  orbit: {fileID: 1302192013}
+  view: {fileID: 1302192011}
+  hud: {fileID: 0}
+  brushRadius: 0.11
+  brushStrength: 0.55
+--- !u!4 &1546453158
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1546453156}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1546453159
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1546453156}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3c8ac11d7b6e4c0488ba6fb90488f797, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GodGame.View::GodGame.View.GodHud
 --- !u!1 &1702339583
 GameObject:
   m_ObjectHideFlags: 0
@@ -561,7 +628,7 @@ Light:
   serializedVersion: 12
   m_Type: 1
   m_Color: {r: 1, g: 0.96, b: 0.89, a: 1}
-  m_Intensity: 1.45
+  m_Intensity: 1.32
   m_Range: 10
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
@@ -623,7 +690,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1996702516}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.19923373, y: 0.38146925, z: -0.08456969, w: 0.8986852}
+  m_LocalRotation: {x: 0.16907358, y: 0.519281, z: -0.105648905, w: 0.83102334}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -637,3 +704,4 @@ SceneRoots:
   - {fileID: 1302192012}
   - {fileID: 1996702519}
   - {fileID: 580948840}
+  - {fileID: 1546453158}
