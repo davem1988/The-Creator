@@ -6,32 +6,43 @@ using UnityEngine.UI;
 
 namespace GodGame.View
 {
-    // Overlay chrome inspired by a grand strategy table: thin gold frames, edge panels, circular tools.
+    // Celestial Throne overlay: midnight sapphire panels, gilt frames, ivory type, ability slots.
     [DisallowMultipleComponent]
     public sealed class GodHud : MonoBehaviour
     {
-        static readonly Color Ink = new Color(0.07f, 0.06f, 0.05f, 0.86f);
-        static readonly Color InkSoft = new Color(0.10f, 0.09f, 0.07f, 0.72f);
-        static readonly Color Gold = new Color(0.82f, 0.66f, 0.32f, 0.95f);
-        static readonly Color GoldDim = new Color(0.55f, 0.43f, 0.22f, 0.9f);
-        static readonly Color Ivory = new Color(0.95f, 0.90f, 0.78f, 1f);
-        static readonly Color Mute = new Color(0.72f, 0.66f, 0.52f, 1f);
-        static readonly Color Select = new Color(0.28f, 0.22f, 0.10f, 0.95f);
+        static readonly Color Midnight = Hex(0x0B1033, 0.92f);
+        static readonly Color Sapphire = Hex(0x16255E, 0.94f);
+        static readonly Color Muted = Hex(0x1A2150, 0.94f);
+        static readonly Color Royal = Hex(0x4B2E8F, 0.96f);
+        static readonly Color Ivory = Hex(0xF7F1E1);
+        static readonly Color Pearl = Hex(0xECE9F4);
+        static readonly Color MuteText = Hex(0xB9B7D6);
+        static readonly Color Gold = Hex(0xE3B54A);
+        static readonly Color Gilt = Hex(0xB8893A);
+        static readonly Color Faith = Hex(0xF6D98A);
+        static readonly Color Blessing = Hex(0x5FC48E);
+        static readonly Color Mana = Hex(0x5AA9FF);
+        static readonly Color PrimaryInk = Hex(0x1A1240);
 
         GodTools tools;
         PlanetView planet;
-        Font font;
+        Font display;
+        Font sans;
+        Sprite round;
+        Sprite arch;
         Sprite circle;
         Sprite ring;
         readonly System.Collections.Generic.List<RectTransform> blockers = new System.Collections.Generic.List<RectTransform>();
-        readonly Image[] toolFill = new Image[6];
-        readonly Text[] toolLabel = new Text[6];
+        readonly Image[] slotFill = new Image[6];
+        readonly Image[] slotRim = new Image[6];
+        readonly Text[] slotLabel = new Text[6];
 
-        Text seedText, dayText, landText, pauseText;
-        Text journalTitle, journalBody, hoverText, statusText, brushText, dialTitle, dialBody;
-        Image pauseFill;
-        float landTimer;
+        Text seedValue, landValue, brushValue, dayValue, pauseLabel;
+        Text questTitle, questBody, hoverText, toastText, dialTitle, dialBody;
+        Image pauseFill, toastPanel;
+        float landTimer, toastUntil;
         int landPercent;
+        string lastStatus;
 
         public void Bind(GodTools owner, PlanetView world)
         {
@@ -43,9 +54,12 @@ namespace GodGame.View
         {
             if (!tools) tools = GetComponent<GodTools>();
             if (!planet) planet = FindFirstObjectByType<PlanetView>();
-            font = Font.CreateDynamicFontFromOSFont(new[] { "Palatino Linotype", "Georgia", "Times New Roman", "Segoe UI" }, 16);
+            display = Font.CreateDynamicFontFromOSFont(new[] { "Cinzel", "Cormorant Garamond", "Palatino Linotype", "Georgia" }, 20);
+            sans = Font.CreateDynamicFontFromOSFont(new[] { "Source Sans 3", "Segoe UI", "Arial" }, 16);
+            round = MakeRounded(64, 12);
+            arch = MakeArch(64, 80);
             circle = MakeDisc(64, Color.white, Color.clear, 0f);
-            ring = MakeDisc(64, new Color(1,1,1,0.08f), Color.white, 0.11f);
+            ring = MakeDisc(64, new Color(1, 1, 1, 0.06f), Color.white, 0.10f);
             EnsureEventSystem();
             Build();
         }
@@ -83,37 +97,46 @@ namespace GodGame.View
 
         void Refresh()
         {
-            if (seedText) seedText.text = planet ? planet.Seed.ToString() : "—";
-            if (dayText) dayText.text = planet && planet.Paused ? "Paused" : "Day cycle";
-            if (landText) landText.text = landPercent + "%";
-            if (pauseText) pauseText.text = planet && planet.Paused ? "Resume" : "Pause";
-            if (pauseFill) pauseFill.color = planet && planet.Paused ? Select : InkSoft;
-            if (journalTitle) journalTitle.text = tools.Tool.ToString().ToUpperInvariant();
-            if (journalBody)
+            if (seedValue) seedValue.text = planet ? planet.Seed.ToString() : "—";
+            if (landValue) landValue.text = landPercent + "%";
+            if (brushValue) brushValue.text = tools.BrushRadius.ToString("0.00");
+            if (dayValue) dayValue.text = planet && planet.Paused ? "Paused" : "Turning";
+            if (pauseLabel) pauseLabel.text = planet && planet.Paused ? "RESUME" : "PAUSE";
+            if (pauseFill) pauseFill.color = planet && planet.Paused ? Royal : Muted;
+            if (questTitle) questTitle.text = tools.Tool.ToString().ToUpperInvariant();
+            if (questBody)
             {
-                journalBody.text = tools.Tool == GodTool.Orbit
-                    ? "Orbit the world. Drag with either mouse button. Scroll to draw closer."
-                    : "Nudge the living world. Left mouse applies " + tools.Tool.ToString().ToLowerInvariant()
-                      + ". Right mouse orbits. [ and ] change the brush.";
+                questBody.text = tools.Tool == GodTool.Orbit
+                    ? "Orbit the living world. Drag to turn the heavens. Scroll to draw nearer."
+                    : "Nudge, do not puppet. Left hand applies " + tools.Tool.ToString().ToLowerInvariant()
+                      + ". Right hand orbits. [ and ] widen or narrow the brush.";
             }
             if (hoverText)
             {
                 hoverText.text = tools.HasHover
-                    ? Climate.Name(tools.HoverBiome) + "\nHeight  " + tools.HoverHeight.ToString("0.00")
-                      + "\nMoisture  " + tools.HoverMoisture.ToString("0.00")
-                    : "Point at the planet to read climate.";
+                    ? Climate.Name(tools.HoverBiome) + "   ·   height " + tools.HoverHeight.ToString("0.00")
+                      + "   ·   moisture " + tools.HoverMoisture.ToString("0.00")
+                    : "Point toward the world to read its climate.";
             }
-            if (statusText) statusText.text = tools.Status;
-            if (brushText) brushText.text = "Brush  " + tools.BrushRadius.ToString("0.00");
-            if (dialTitle) dialTitle.text = tools.Tool == GodTool.Orbit ? "ORBIT" : "SCULPT";
+            if (dialTitle) dialTitle.text = tools.Tool == GodTool.Orbit ? "ORBIT" : "WORLD";
             if (dialBody) dialBody.text = planet ? "Seed " + planet.Seed : "";
+
+            if (tools.Status != lastStatus)
+            {
+                lastStatus = tools.Status;
+                toastUntil = Time.unscaledTime + 3.2f;
+                if (toastText) toastText.text = lastStatus;
+            }
+            bool showToast = Time.unscaledTime < toastUntil;
+            if (toastPanel) toastPanel.gameObject.SetActive(showToast);
 
             GodTool[] order = { GodTool.Raise, GodTool.Lower, GodTool.Smooth, GodTool.Wet, GodTool.Dry, GodTool.Orbit };
             for (int i = 0; i < order.Length; i++)
             {
                 bool on = tools.Tool == order[i];
-                if (toolFill[i]) toolFill[i].color = on ? Select : Ink;
-                if (toolLabel[i]) toolLabel[i].color = on ? Gold : Ivory;
+                if (slotFill[i]) slotFill[i].color = on ? Royal : Midnight;
+                if (slotRim[i]) slotRim[i].color = on ? Faith : Gilt;
+                if (slotLabel[i]) slotLabel[i].color = on ? Faith : Ivory;
             }
         }
 
@@ -141,150 +164,157 @@ namespace GodGame.View
             scaler.matchWidthOrHeight = 0.5f;
             var root = canvasGo.GetComponent<RectTransform>();
 
-            BuildTopBar(root);
-            BuildJournal(root);
-            BuildTools(root);
-            BuildDial(root);
-            BuildBrushChip(root);
+            BuildResources(root);
+            BuildObjectives(root);
+            BuildAbilityBar(root);
+            BuildMinimap(root);
+            BuildToast(root);
         }
 
-        void BuildTopBar(RectTransform root)
+        void BuildResources(RectTransform root)
         {
-            var bar = Panel(root, "Top Bar", Ink, GoldDim);
-            Stretch(bar, 0, 1, 1, 1, 0, -78, 0, 0);
-            blockers.Add(bar);
+            var row = new GameObject("Resource Row", typeof(RectTransform)).GetComponent<RectTransform>();
+            row.SetParent(root, false);
+            Stretch(row, 0, 1, 1, 1, 24, -78, -24, -16);
+            blockers.Add(row);
 
-            Crest(bar, "Seed Crest", 28, -10, "SEED", out seedText);
-            Crest(bar, "Land Crest", 148, -10, "LAND", out landText);
-            Crest(bar, "Day Crest", 268, -10, "TIME", out dayText);
+            ResourceCounter(row, "Seed Counter", 0, "✦", "SEED", Gold, out seedValue);
+            ResourceCounter(row, "Land Counter", 168, "☀", "LAND", Blessing, out landValue);
+            ResourceCounter(row, "Brush Counter", 336, "♛", "BRUSH", Mana, out brushValue);
+            ResourceCounter(row, "Day Counter", 504, "✦", "DAY", Faith, out dayValue);
 
-            var title = Label(bar, "Title", "THE CREATOR", 34, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
-            Stretch(title.rectTransform, 0.5f, 0.5f, 0.5f, 0.5f, -220, -58, 220, -10);
+            var title = Display(root, "Title", "THE CREATOR", 28, Gold, TextAnchor.MiddleCenter);
+            Pin(title.rectTransform, 0.5f, 1, 0, -18, 420, 36);
+            var subtitle = Body(root, "Subtitle", "A world that lives without you", 14, MuteText, TextAnchor.MiddleCenter);
+            Pin(subtitle.rectTransform, 0.5f, 1, 0, -50, 420, 20);
 
-            var subtitle = Label(bar, "Subtitle", "A world that lives without you", 14, Mute, TextAnchor.MiddleCenter, FontStyle.Italic);
-            Stretch(subtitle.rectTransform, 0.5f, 0.5f, 0.5f, 0.5f, -220, -74, 220, -50);
-
-            pauseFill = Pill(bar, "Pause", -248, -16, 100, 36, () => { if (planet) planet.TogglePause(); }, out pauseText);
-            Pill(bar, "Save", -136, -16, 88, 36, () => tools.SaveWorld(), out _);
-            Pill(bar, "Load", -40, -16, 88, 36, () => tools.LoadWorld(), out _);
+            pauseFill = ActionButton(root, "Pause", false, -280, -20, 108, 40, () => { if (planet) planet.TogglePause(); }, out pauseLabel);
+            ActionButton(root, "LOAD", false, -160, -20, 100, 40, () => tools.LoadWorld(), out _);
+            ActionButton(root, "SAVE WORLD", true, -24, -20, 148, 40, () => tools.SaveWorld(), out _);
         }
 
-        void BuildJournal(RectTransform root)
+        void BuildObjectives(RectTransform root)
         {
-            var panel = Panel(root, "Journal", Ink, Gold);
-            Pin(panel, 0, 1, 18, -96, 312, 292);
+            var panel = Frame(root, "Divine Objectives", Sapphire);
+            Pin(panel, 0, 1, 24, -100, 340, 268);
             blockers.Add(panel);
+            CornerStars(panel);
 
-            var kicker = Label(panel, "Kicker", "JOURNAL", 13, Gold, TextAnchor.UpperLeft, FontStyle.Bold);
-            Pin(kicker.rectTransform, 0, 1, 18, -16, 200, 22);
+            var kicker = Display(panel, "Kicker", "DIVINE OBJECTIVES", 16, Gold, TextAnchor.UpperCenter);
+            Pin(kicker.rectTransform, 0.5f, 1, 0, -16, 300, 24);
 
-            journalTitle = Label(panel, "Tool Title", "RAISE", 26, Ivory, TextAnchor.UpperLeft, FontStyle.Bold);
-            Pin(journalTitle.rectTransform, 0, 1, 18, -40, 270, 34);
+            questTitle = Display(panel, "Tool Title", "RAISE", 28, Ivory, TextAnchor.UpperLeft);
+            Pin(questTitle.rectTransform, 0, 1, 20, -52, 300, 34);
 
-            var path = Label(panel, "Path", "Divine work  ·  Slice of creation", 13, Mute, TextAnchor.UpperLeft, FontStyle.Italic);
-            Pin(path.rectTransform, 0, 1, 18, -76, 276, 20);
+            questBody = Body(panel, "Body", "", 15, Pearl, TextAnchor.UpperLeft);
+            questBody.horizontalOverflow = HorizontalWrapMode.Wrap;
+            questBody.verticalOverflow = VerticalWrapMode.Overflow;
+            Pin(questBody.rectTransform, 0, 1, 20, -92, 300, 78);
 
-            journalBody = Label(panel, "Body", "", 15, Ivory, TextAnchor.UpperLeft, FontStyle.Normal);
-            journalBody.horizontalOverflow = HorizontalWrapMode.Wrap;
-            journalBody.verticalOverflow = VerticalWrapMode.Overflow;
-            Pin(journalBody.rectTransform, 0, 1, 18, -104, 276, 78);
+            var rule = ImageGo(panel, "Rule", null, Gilt);
+            Pin(rule.rectTransform, 0, 1, 20, -176, 300, 1);
 
-            hoverText = Label(panel, "Hover", "", 15, Gold, TextAnchor.UpperLeft, FontStyle.Normal);
+            hoverText = Body(panel, "Hover", "", 14, Faith, TextAnchor.UpperLeft);
             hoverText.horizontalOverflow = HorizontalWrapMode.Wrap;
-            Pin(hoverText.rectTransform, 0, 1, 18, -186, 276, 62);
-
-            statusText = Label(panel, "Status", "", 13, Mute, TextAnchor.UpperLeft, FontStyle.Italic);
-            statusText.horizontalOverflow = HorizontalWrapMode.Wrap;
-            Pin(statusText.rectTransform, 0, 1, 18, -250, 276, 32);
+            Pin(hoverText.rectTransform, 0, 1, 20, -188, 300, 56);
         }
 
-        void BuildTools(RectTransform root)
+        void BuildAbilityBar(RectTransform root)
         {
             GodTool[] order = { GodTool.Raise, GodTool.Lower, GodTool.Smooth, GodTool.Wet, GodTool.Dry, GodTool.Orbit };
-            string[] names = { "Raise", "Lower", "Smooth", "Wet", "Dry", "Orbit" };
+            string[] names = { "RAISE", "LOWER", "SMOOTH", "WET", "DRY", "ORBIT" };
+            string[] glyphs = { "▲", "▼", "◌", "◆", "◇", "☀" };
+            float start = -((order.Length * 76) - 12) * 0.5f;
             for (int i = 0; i < order.Length; i++)
             {
                 int index = i;
-                var button = ToolMedallion(root, names[i], i, () => tools.SetTool(order[index]));
-                toolFill[i] = button.fill;
-                toolLabel[i] = button.label;
-                blockers.Add(button.root);
+                var slot = AbilitySlot(root, names[i], glyphs[i], start + i * 76, () => tools.SetTool(order[index]));
+                slotFill[i] = slot.fill;
+                slotRim[i] = slot.rim;
+                slotLabel[i] = slot.label;
+                blockers.Add(slot.root);
             }
         }
 
-        void BuildDial(RectTransform root)
+        void BuildMinimap(RectTransform root)
         {
-            var dial = Panel(root, "World Dial", Ink, Gold);
+            var dial = Frame(root, "Minimap", Midnight);
             dial.GetComponent<Image>().sprite = circle;
             dial.GetComponent<Image>().type = Image.Type.Simple;
+            dial.GetComponent<Image>().color = Hex(0x2A1860, 0.92f);
             Pin(dial, 1, 0, -28, 28, 168, 168);
             blockers.Add(dial);
 
             var rim = ImageGo(dial, "Rim", ring, Gold);
-            Stretch(rim.rectTransform, 0, 0, 1, 1, 8, 8, -8, -8);
+            Stretch(rim.rectTransform, 0, 0, 1, 1, 4, 4, -4, -4);
 
-            dialTitle = Label(dial, "Dial Title", "SCULPT", 16, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
-            Stretch(dialTitle.rectTransform, 0, 0.5f, 1, 0.5f, 16, 8, -16, 36);
+            dialTitle = Display(dial, "Dial Title", "WORLD", 16, Gold, TextAnchor.MiddleCenter);
+            Stretch(dialTitle.rectTransform, 0, 0.5f, 1, 0.5f, 16, 10, -16, 38);
 
-            dialBody = Label(dial, "Dial Body", "", 13, Ivory, TextAnchor.MiddleCenter, FontStyle.Normal);
-            Stretch(dialBody.rectTransform, 0, 0.5f, 1, 0.5f, 16, -28, -16, 4);
+            dialBody = Body(dial, "Dial Body", "", 14, Ivory, TextAnchor.MiddleCenter);
+            Stretch(dialBody.rectTransform, 0, 0.5f, 1, 0.5f, 16, -22, -16, 6);
 
-            var hint = Label(dial, "Dial Hint", "1-6 tools", 12, Mute, TextAnchor.MiddleCenter, FontStyle.Italic);
+            var hint = Body(dial, "Dial Hint", "1–6 tools", 12, MuteText, TextAnchor.MiddleCenter);
             Stretch(hint.rectTransform, 0, 0, 1, 0, 16, 28, -16, 50);
         }
 
-        void BuildBrushChip(RectTransform root)
+        void BuildToast(RectTransform root)
         {
-            var chip = Panel(root, "Brush Chip", InkSoft, GoldDim);
-            Pin(chip, 0.5f, 0, -110, 22, 220, 40);
-            blockers.Add(chip);
-            brushText = Label(chip, "Brush", "Brush  0.11", 15, Ivory, TextAnchor.MiddleCenter, FontStyle.Normal);
-            Stretch(brushText.rectTransform, 0, 0, 1, 1, 8, 4, -8, -4);
+            toastPanel = Frame(root, "Toast", Sapphire).GetComponent<Image>();
+            var rt = toastPanel.rectTransform;
+            Pin(rt, 1, 1, -24, -100, 340, 72);
+            blockers.Add(rt);
+            var mark = Display(rt, "Mark", "✦", 16, Faith, TextAnchor.MiddleLeft);
+            Pin(mark.rectTransform, 0, 0.5f, 16, 0, 24, 24);
+            toastText = Body(rt, "Toast Text", "", 14, Ivory, TextAnchor.MiddleLeft);
+            toastText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            Pin(toastText.rectTransform, 0, 0.5f, 44, 0, 280, 52);
+            toastPanel.gameObject.SetActive(false);
         }
 
-        (RectTransform root, Image fill, Text label) ToolMedallion(RectTransform parent, string name, int index, UnityEngine.Events.UnityAction click)
+        void ResourceCounter(RectTransform parent, string name, float x, string glyph, string caption, Color accent, out Text value)
         {
-            var go = new GameObject(name + " Tool", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
+            var panel = Frame(parent, name, Muted);
+            Pin(panel, 0, 0.5f, x, 0, 156, 48);
+            var icon = ImageGo(panel, "Icon", circle, Sapphire);
+            Pin(icon.rectTransform, 0, 0.5f, 8, 0, 32, 32);
+            var rim = ImageGo(icon.rectTransform, "Rim", ring, Gilt);
+            Stretch(rim.rectTransform, 0, 0, 1, 1, 0, 0, 0, 0);
+            var mark = Display(icon.rectTransform, "Glyph", glyph, 14, accent, TextAnchor.MiddleCenter);
+            Stretch(mark.rectTransform, 0, 0, 1, 1, 0, 0, 0, 0);
+            var cap = Body(panel, "Caption", caption, 11, MuteText, TextAnchor.UpperLeft);
+            Pin(cap.rectTransform, 0, 1, 48, -6, 100, 16);
+            value = Body(panel, "Value", "—", 16, Ivory, TextAnchor.LowerLeft);
+            Pin(value.rectTransform, 0, 0, 48, 6, 100, 20);
+        }
+
+        (RectTransform root, Image fill, Image rim, Text label) AbilitySlot(RectTransform parent, string name, string glyph, float x, UnityEngine.Events.UnityAction click)
+        {
+            var go = new GameObject(name + " Slot", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
             var rt = go.GetComponent<RectTransform>();
             rt.SetParent(parent, false);
-            rt.anchorMin = rt.anchorMax = new Vector2(1, 1);
-            rt.pivot = new Vector2(1, 1);
-            rt.sizeDelta = new Vector2(86, 86);
-            rt.anchoredPosition = new Vector2(-28, -100 - index * 96);
+            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0);
+            rt.pivot = new Vector2(0.5f, 0);
+            rt.sizeDelta = new Vector2(64, 80);
+            rt.anchoredPosition = new Vector2(x + 32, 24);
             var fill = go.GetComponent<Image>();
-            fill.sprite = circle;
-            fill.color = Ink;
-            var rim = ImageGo(rt, "Rim", ring, Gold);
-            Stretch(rim.rectTransform, 0, 0, 1, 1, 0, 0, 0, 0);
-            var label = Label(rt, "Label", name, 13, Ivory, TextAnchor.MiddleCenter, FontStyle.Bold);
-            Stretch(label.rectTransform, 0, 0, 1, 1, 8, 8, -8, -8);
+            fill.sprite = arch;
+            fill.type = Image.Type.Simple;
+            fill.color = Midnight;
+            var rim = ImageGo(rt, "Rim", arch, Gilt);
+            Stretch(rim.rectTransform, 0, 0, 1, 1, -2, -2, 2, 2);
+            rim.transform.SetAsFirstSibling();
+            var mark = Display(rt, "Glyph", glyph, 18, Faith, TextAnchor.MiddleCenter);
+            Stretch(mark.rectTransform, 0, 0.35f, 1, 1, 4, 0, -4, -8);
+            var label = Display(rt, "Label", name, 11, Ivory, TextAnchor.LowerCenter);
+            Stretch(label.rectTransform, 0, 0, 1, 0.38f, 2, 6, -2, 0);
             var button = go.GetComponent<Button>();
             button.targetGraphic = fill;
             button.onClick.AddListener(click);
-            return (rt, fill, label);
+            return (rt, fill, rim, label);
         }
 
-        void Crest(RectTransform parent, string name, float x, float y, string caption, out Text value)
-        {
-            var go = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-            var rt = go.GetComponent<RectTransform>();
-            rt.SetParent(parent, false);
-            rt.anchorMin = rt.anchorMax = new Vector2(0, 1);
-            rt.pivot = new Vector2(0, 1);
-            rt.sizeDelta = new Vector2(64, 64);
-            rt.anchoredPosition = new Vector2(x, y);
-            var img = go.GetComponent<Image>();
-            img.sprite = circle;
-            img.color = InkSoft;
-            var rim = ImageGo(rt, "Rim", ring, Gold);
-            Stretch(rim.rectTransform, 0, 0, 1, 1, 0, 0, 0, 0);
-            var cap = Label(rt, "Caption", caption, 10, Mute, TextAnchor.UpperCenter, FontStyle.Bold);
-            Stretch(cap.rectTransform, 0, 1, 1, 1, 4, -22, -4, -6);
-            value = Label(rt, "Value", "—", 14, Ivory, TextAnchor.MiddleCenter, FontStyle.Bold);
-            Stretch(value.rectTransform, 0, 0, 1, 1, 4, 8, -4, -10);
-        }
-
-        Image Pill(RectTransform parent, string name, float x, float y, float w, float h, UnityEngine.Events.UnityAction click, out Text label)
+        Image ActionButton(RectTransform parent, string name, bool primary, float x, float y, float w, float h, UnityEngine.Events.UnityAction click, out Text label)
         {
             var go = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
             var rt = go.GetComponent<RectTransform>();
@@ -294,27 +324,48 @@ namespace GodGame.View
             rt.sizeDelta = new Vector2(w, h);
             rt.anchoredPosition = new Vector2(x, y);
             var img = go.GetComponent<Image>();
-            img.color = InkSoft;
+            img.sprite = round;
+            img.type = Image.Type.Sliced;
+            img.color = primary ? Gold : Royal;
             var outline = go.AddComponent<Outline>();
-            outline.effectColor = GoldDim;
-            outline.effectDistance = new Vector2(1.2f, -1.2f);
-            label = Label(rt, "Label", name, 14, Ivory, TextAnchor.MiddleCenter, FontStyle.Bold);
-            Stretch(label.rectTransform, 0, 0, 1, 1, 4, 2, -4, -2);
+            outline.effectColor = primary ? Faith : Gilt;
+            outline.effectDistance = new Vector2(1.4f, -1.4f);
+            label = Display(rt, "Label", name == "Pause" ? "PAUSE" : name, 13, primary ? PrimaryInk : Ivory, TextAnchor.MiddleCenter);
+            Stretch(label.rectTransform, 0, 0, 1, 1, 6, 2, -6, -2);
             go.GetComponent<Button>().onClick.AddListener(click);
+            blockers.Add(rt);
             return img;
         }
 
-        RectTransform Panel(RectTransform parent, string name, Color fill, Color border)
+        RectTransform Frame(RectTransform parent, string name, Color fill)
         {
             var go = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
             var rt = go.GetComponent<RectTransform>();
             rt.SetParent(parent, false);
             var img = go.GetComponent<Image>();
+            img.sprite = round;
+            img.type = Image.Type.Sliced;
             img.color = fill;
             var outline = go.AddComponent<Outline>();
-            outline.effectColor = border;
-            outline.effectDistance = new Vector2(1.6f, -1.6f);
+            outline.effectColor = Gilt;
+            outline.effectDistance = new Vector2(2f, -2f);
             return rt;
+        }
+
+        void CornerStars(RectTransform panel)
+        {
+            string[] corners = { "✦", "✦", "✦", "✦" };
+            Vector2[] anchors = { new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 0), new Vector2(1, 0) };
+            Vector2[] pos = { new Vector2(10, -8), new Vector2(-10, -8), new Vector2(10, 8), new Vector2(-10, 8) };
+            for (int i = 0; i < 4; i++)
+            {
+                var star = Display(panel, "Corner " + i, corners[i], 12, Gold, TextAnchor.MiddleCenter);
+                var rt = star.rectTransform;
+                rt.anchorMin = rt.anchorMax = anchors[i];
+                rt.pivot = anchors[i];
+                rt.anchoredPosition = pos[i];
+                rt.sizeDelta = new Vector2(16, 16);
+            }
         }
 
         Image ImageGo(RectTransform parent, string name, Sprite sprite, Color color)
@@ -326,16 +377,23 @@ namespace GodGame.View
             img.sprite = sprite;
             img.color = color;
             img.raycastTarget = false;
+            if (sprite == round) img.type = Image.Type.Sliced;
             return img;
         }
 
-        Text Label(RectTransform parent, string name, string text, int size, Color color, TextAnchor align, FontStyle style)
+        Text Display(RectTransform parent, string name, string text, int size, Color color, TextAnchor align) =>
+            Label(parent, name, text, size, color, align, display, FontStyle.Bold);
+
+        Text Body(RectTransform parent, string name, string text, int size, Color color, TextAnchor align) =>
+            Label(parent, name, text, size, color, align, sans, FontStyle.Normal);
+
+        Text Label(RectTransform parent, string name, string text, int size, Color color, TextAnchor align, Font face, FontStyle style)
         {
             var go = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
             var rt = go.GetComponent<RectTransform>();
             rt.SetParent(parent, false);
             var label = go.GetComponent<Text>();
-            label.font = font ? font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            label.font = face ? face : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             label.fontSize = size;
             label.color = color;
             label.alignment = align;
@@ -365,6 +423,61 @@ namespace GodGame.View
             rt.offsetMax = new Vector2(right, top);
         }
 
+        static Color Hex(int rgb, float a = 1f) =>
+            new Color(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, a);
+
+        static Sprite MakeRounded(int size, int radius)
+        {
+            var tex = new Texture2D(size, size, TextureFormat.ARGB32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            var pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float dx = Mathf.Min(x, size - 1 - x);
+                float dy = Mathf.Min(y, size - 1 - y);
+                float a = 1f;
+                if (dx < radius && dy < radius)
+                {
+                    float cx = radius - dx, cy = radius - dy;
+                    a = Mathf.Clamp01(radius - Mathf.Sqrt(cx * cx + cy * cy) + 0.5f);
+                }
+                pixels[y * size + x] = new Color(1, 1, 1, a);
+            }
+            tex.SetPixels(pixels);
+            tex.Apply(false, false);
+            var border = new Vector4(radius, radius, radius, radius);
+            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 64f, 0, SpriteMeshType.FullRect, border);
+        }
+
+        static Sprite MakeArch(int w, int h)
+        {
+            var tex = new Texture2D(w, h, TextureFormat.ARGB32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            var pixels = new Color[w * h];
+            float r = w * 0.5f - 1f;
+            float archY = h - r - 1f;
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float dx = x + 0.5f - w * 0.5f;
+                float a;
+                if (y >= archY)
+                {
+                    float dy = y + 0.5f - archY;
+                    a = Mathf.Clamp01(r - Mathf.Sqrt(dx * dx + dy * dy) + 0.5f);
+                }
+                else
+                {
+                    float edge = Mathf.Min(x + 0.5f, w - 0.5f - x);
+                    a = Mathf.Clamp01(edge);
+                    if (y < 2) a *= Mathf.Clamp01(y + 0.5f);
+                }
+                pixels[y * w + x] = new Color(1, 1, 1, a);
+            }
+            tex.SetPixels(pixels);
+            tex.Apply(false, true);
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 64f);
+        }
+
         static Sprite MakeDisc(int size, Color fill, Color rim, float rimWidth)
         {
             var tex = new Texture2D(size, size, TextureFormat.ARGB32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
@@ -376,7 +489,7 @@ namespace GodGame.View
             {
                 float dx = x + 0.5f - size * 0.5f;
                 float dy = y + 0.5f - size * 0.5f;
-                float d = Mathf.Sqrt(dx*dx + dy*dy);
+                float d = Mathf.Sqrt(dx * dx + dy * dy);
                 Color c = Color.clear;
                 if (d <= r)
                 {

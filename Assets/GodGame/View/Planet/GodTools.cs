@@ -27,7 +27,7 @@ namespace GodGame.View
 
         public GodTool Tool { get; private set; } = GodTool.Raise;
         public float BrushRadius => brushRadius;
-        public string Status { get; private set; } = "Raise land with the left mouse button.";
+        public string Status { get; private set; } = "Bestow the raise. Shape the living world.";
         public bool HasHover { get; private set; }
         public Biome HoverBiome { get; private set; }
         public float HoverHeight { get; private set; }
@@ -68,8 +68,8 @@ namespace GodGame.View
             Tool = tool;
             ApplyOrbitMode();
             Status = tool == GodTool.Orbit
-                ? "Orbit: drag with the left or right mouse button."
-                : tool + " ready. Left mouse paints, right mouse orbits.";
+                ? "Orbit the heavens. Drag with either hand."
+                : tool + " ready. Left hand shapes, right hand orbits.";
         }
 
         public bool SaveWorld()
